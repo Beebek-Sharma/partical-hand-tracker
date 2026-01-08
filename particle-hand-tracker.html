@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Particle Hand Tracker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%);
+            overflow: hidden;
+            color: #fff;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #video {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 240px;
+            height: 180px;
+            border-radius: 12px;
+            border: 2px solid rgba(138, 43, 226, 0.5);
+            box-shadow: 0 8px 32px rgba(138, 43, 226, 0.3);
+            z-index: 10;
+            transform: scaleX(-1);
+            background: #000;
+        }
+
+        #controls {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(26, 26, 46, 0.85);
+            backdrop-filter: blur(10px);
+            padding: 24px;
+            border-radius: 16px;
+            border: 1px solid rgba(138, 43, 226, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+            min-width: 280px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        #controls::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #controls::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+
+        #controls::-webkit-scrollbar-thumb {
+            background: rgba(138, 43, 226, 0.5);
+            border-radius: 4px;
+        }
+
+        #controls::-webkit-scrollbar-thumb:hover {
+            background: rgba(138, 43, 226, 0.7);
+        }
+
+        h2 {
+            margin-bottom: 20px;
+            font-size: 20px;
+            font-weight: 600;
+            background: linear-gradient(135deg, #8a2be2 0%, #da70d6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #b8b8d4;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #8a2be2 0%, #da70d6 100%);
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(138, 43, 226, 0.5);
+            transition: transform 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #8a2be2 0%, #da70d6 100%);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 8px rgba(138, 43, 226, 0.5);
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(138, 43, 226, 0.3);
+            background: rgba(255, 255, 255, 0.06);
+            color: #fff;
+            outline: none;
+            font-size: 13px;
+        }
+
+        input[type="text"]::placeholder {
+            color: rgba(184, 184, 212, 0.7);
+        }
+
+        .inline-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .value-display {
+            display: inline-block;
+            margin-left: 8px;
+            color: #8a2be2;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .shape-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            padding: 12px 16px;
+            border: 1px solid rgba(138, 43, 226, 0.3);
+            background: rgba(138, 43, 226, 0.1);
+            color: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        button:hover {
+            background: rgba(138, 43, 226, 0.2);
+            border-color: rgba(138, 43, 226, 0.5);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(138, 43, 226, 0.3);
+        }
+
+        button.active {
+            background: linear-gradient(135deg, #8a2be2 0%, #da70d6 100%);
+            border-color: #da70d6;
+            box-shadow: 0 4px 16px rgba(138, 43, 226, 0.5);
+        }
+
+        #status {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(26, 26, 46, 0.85);
+            backdrop-filter: blur(10px);
+            padding: 12px 24px;
+            border-radius: 24px;
+            border: 1px solid rgba(138, 43, 226, 0.3);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+            font-size: 13px;
+            color: #b8b8d4;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+            background: #4ade80;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 100;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(138, 43, 226, 0.2);
+            border-top-color: #8a2be2;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .gesture-hint {
+            margin-top: 20px;
+            padding: 16px;
+            background: rgba(138, 43, 226, 0.1);
+            border-radius: 8px;
+            border: 1px solid rgba(138, 43, 226, 0.2);
+        }
+
+        .gesture-hint h3 {
+            font-size: 14px;
+            margin-bottom: 12px;
+            color: #da70d6;
+        }
+
+        .gesture-hint p {
+            font-size: 12px;
+            line-height: 1.6;
+            color: #b8b8d4;
+            margin: 6px 0;
+        }
+
+        .gesture-hint strong {
+            color: #8a2be2;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="canvas-container"></div>
+    <canvas id="video" width="240" height="180"></canvas>
+    <video id="webcam-video" playsinline muted autoplay style="display:none"></video>
+
+    <div id="controls">
+        <h2>Particle Controls</h2>
+
+        <div class="control-group">
+            <label>
+                Particle Count
+                <span class="value-display" id="count-value">20000</span>
+            </label>
+            <input type="range" id="particle-count" min="5000" max="50000" step="1000" value="20000">
+        </div>
+
+        <div class="control-group">
+            <label>
+                Force Strength
+                <span class="value-display" id="force-value">0.5</span>
+            </label>
+            <input type="range" id="force-strength" min="0.1" max="2.0" step="0.1" value="0.5">
+        </div>
+
+        <div class="control-group">
+            <label>
+                Interaction Radius
+                <span class="value-display" id="radius-value">150</span>
+            </label>
+            <input type="range" id="interaction-radius" min="50" max="300" step="10" value="150">
+        </div>
+
+        <div class="control-group">
+            <label>Shape</label>
+            <div class="shape-buttons">
+                <button class="shape-btn active" data-shape="sphere">Sphere</button>
+                <button class="shape-btn" data-shape="heart">Heart</button>
+                <button class="shape-btn" data-shape="cube">Cube</button>
+                <button class="shape-btn" data-shape="spiral">Spiral</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Camera</label>
+            <input type="text" id="ip-webcam-url" value="http://192.168.18.205:8080" placeholder="http://192.168.0.10:8080">
+            <div class="inline-buttons">
+                <button id="use-local-webcam">Local Webcam</button>
+                <button id="use-ip-webcam">IP Webcam</button>
+            </div>
+
+            <label style="margin-top: 14px;">
+                Camera Quality
+                <span class="value-display" id="camera-quality-value">Balanced</span>
+            </label>
+            <input type="range" id="camera-quality" min="0" max="2" step="1" value="1">
+        </div>
+
+        <div class="gesture-hint">
+            <h3>✋ Gesture Controls</h3>
+            <p><strong>Open Hand:</strong> Push particles away</p>
+            <p><strong>Closed Fist:</strong> Pull particles inward</p>
+        </div>
+    </div>
+
+    <div id="status">
+        <span class="status-indicator"></span>
+        <span id="status-text">Initializing...</span>
+    </div>
+
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p>Loading MediaPipe & Three.js...</p>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1640029074/camera_utils.js"
+        crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils@0.6.1629159505/control_utils.js"
+        crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1620248257/drawing_utils.js"
+        crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js"
+        crossorigin="anonymous"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // Configuration
+        const config = {
+            particleCount: 20000,
+            forceStrength: 0.5,
+            interactionRadius: 150,
+            currentShape: 'sphere',
+            damping: 0.95
+        };
+
+        // Scene setup
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        // Cap pixel ratio to reduce GPU load on high-DPI displays
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        camera.position.z = 400;
+
+        // Particle system
+        let particles, particlePositions, particleVelocities, originalPositions;
+        let geometry, material, points;
+
+        // Hand tracking state
+        let handPosition = null;
+        let isHandOpen = false;
+
+        // Shape generation functions
+        function generateSphere(count) {
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                const radius = 100 + Math.random() * 50;
+
+                positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+                positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+                positions[i * 3 + 2] = radius * Math.cos(phi);
+            }
+            return positions;
+        }
+
+        function generateHeart(count) {
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                const t = Math.random() * Math.PI * 2;
+                const u = Math.random() * Math.PI;
+
+                const x = 16 * Math.pow(Math.sin(t), 3);
+                const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+                const z = (Math.random() - 0.5) * 30;
+
+                positions[i * 3] = x * 5 + (Math.random() - 0.5) * 10;
+                positions[i * 3 + 1] = y * 5 + (Math.random() - 0.5) * 10;
+                positions[i * 3 + 2] = z;
+            }
+            return positions;
+        }
+
+        function generateCube(count) {
+            const positions = new Float32Array(count * 3);
+            const size = 150;
+            for (let i = 0; i < count; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * size;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * size;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * size;
+            }
+            return positions;
+        }
+
+        function generateSpiral(count) {
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                const t = (i / count) * Math.PI * 8;
+                const radius = 20 + t * 5;
+
+                positions[i * 3] = radius * Math.cos(t) + (Math.random() - 0.5) * 10;
+                positions[i * 3 + 1] = (i / count) * 200 - 100 + (Math.random() - 0.5) * 10;
+                positions[i * 3 + 2] = radius * Math.sin(t) + (Math.random() - 0.5) * 10;
+            }
+            return positions;
+        }
+
+        function initParticles() {
+            if (points) {
+                scene.remove(points);
+                geometry.dispose();
+                material.dispose();
+            }
+
+            const shapeGenerators = {
+                sphere: generateSphere,
+                heart: generateHeart,
+                cube: generateCube,
+                spiral: generateSpiral
+            };
+
+            originalPositions = shapeGenerators[config.currentShape](config.particleCount);
+            particlePositions = new Float32Array(originalPositions);
+            particleVelocities = new Float32Array(config.particleCount * 3);
+
+            geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+
+            material = new THREE.PointsMaterial({
+                size: 2,
+                color: 0x8a2be2,
+                blending: THREE.AdditiveBlending,
+                transparent: true,
+                opacity: 0.8,
+                sizeAttenuation: true
+            });
+
+            points = new THREE.Points(geometry, material);
+            scene.add(points);
+        }
+
+        // Update particles based on hand interaction
+        function updateParticles() {
+            if (!handPosition) {
+                // Return to original positions
+                for (let i = 0; i < config.particleCount; i++) {
+                    const idx = i * 3;
+
+                    // Apply spring force towards original position
+                    const dx = originalPositions[idx] - particlePositions[idx];
+                    const dy = originalPositions[idx + 1] - particlePositions[idx + 1];
+                    const dz = originalPositions[idx + 2] - particlePositions[idx + 2];
+
+                    particleVelocities[idx] += dx * 0.01;
+                    particleVelocities[idx + 1] += dy * 0.01;
+                    particleVelocities[idx + 2] += dz * 0.01;
+
+                    // Apply damping
+                    particleVelocities[idx] *= config.damping;
+                    particleVelocities[idx + 1] *= config.damping;
+                    particleVelocities[idx + 2] *= config.damping;
+
+                    // Update positions
+                    particlePositions[idx] += particleVelocities[idx];
+                    particlePositions[idx + 1] += particleVelocities[idx + 1];
+                    particlePositions[idx + 2] += particleVelocities[idx + 2];
+                }
+            } else {
+                // Hand interaction
+                const interactionRadius = config.interactionRadius;
+                const interactionRadiusSq = interactionRadius * interactionRadius;
+                const forceStrength = config.forceStrength;
+
+                for (let i = 0; i < config.particleCount; i++) {
+                    const idx = i * 3;
+
+                    const dx = particlePositions[idx] - handPosition.x;
+                    const dy = particlePositions[idx + 1] - handPosition.y;
+                    const dz = particlePositions[idx + 2] - handPosition.z;
+
+                    const distanceSq = dx * dx + dy * dy + dz * dz;
+
+                    if (distanceSq < interactionRadiusSq) {
+                        // Avoid divide-by-zero (particle exactly at hand position)
+                        const safeDistanceSq = Math.max(distanceSq, 1e-8);
+                        const distance = Math.sqrt(safeDistanceSq);
+                        const force = (1 - distance / interactionRadius) * forceStrength;
+                        const invDistance = 1 / distance;
+
+                        if (isHandOpen) {
+                            // Push away
+                            particleVelocities[idx] += (dx * invDistance) * force * 5;
+                            particleVelocities[idx + 1] += (dy * invDistance) * force * 5;
+                            particleVelocities[idx + 2] += (dz * invDistance) * force * 5;
+                        } else {
+                            // Pull towards center (hand position)
+                            particleVelocities[idx] -= (dx * invDistance) * force * 3;
+                            particleVelocities[idx + 1] -= (dy * invDistance) * force * 3;
+                            particleVelocities[idx + 2] -= (dz * invDistance) * force * 3;
+                        }
+                    }
+
+                    // Spring back to original position
+                    const odx = originalPositions[idx] - particlePositions[idx];
+                    const ody = originalPositions[idx + 1] - particlePositions[idx + 1];
+                    const odz = originalPositions[idx + 2] - particlePositions[idx + 2];
+
+                    particleVelocities[idx] += odx * 0.01;
+                    particleVelocities[idx + 1] += ody * 0.01;
+                    particleVelocities[idx + 2] += odz * 0.01;
+
+                    // Apply damping
+                    particleVelocities[idx] *= config.damping;
+                    particleVelocities[idx + 1] *= config.damping;
+                    particleVelocities[idx + 2] *= config.damping;
+
+                    // Update positions
+                    particlePositions[idx] += particleVelocities[idx];
+                    particlePositions[idx + 1] += particleVelocities[idx + 1];
+                    particlePositions[idx + 2] += particleVelocities[idx + 2];
+                }
+            }
+
+            geometry.attributes.position.needsUpdate = true;
+        }
+
+        // Animation loop
+        const SIM_FPS = 30;
+        const SIM_STEP_MS = 1000 / SIM_FPS;
+        let lastFrameTime = performance.now();
+        let simAccumulatorMs = 0;
+
+        function animate(now = performance.now()) {
+            requestAnimationFrame(animate);
+
+            const dtMs = Math.min(100, now - lastFrameTime);
+            lastFrameTime = now;
+            simAccumulatorMs += dtMs;
+
+            while (simAccumulatorMs >= SIM_STEP_MS) {
+                updateParticles();
+                simAccumulatorMs -= SIM_STEP_MS;
+            }
+
+            // Gentle rotation (scaled by time)
+            points.rotation.y += 0.001 * (dtMs / 16.67);
+
+            renderer.render(scene, camera);
+        }
+
+        // MediaPipe Hands setup
+        const videoCanvas = document.getElementById('video');
+        const videoCtx = videoCanvas.getContext('2d');
+        let hands;
+
+        const webcamVideo = document.getElementById('webcam-video');
+        let sourceCanvas = null;
+        let stopCamera = null;
+        let sendLoopRunning = false;
+        let sendingFrame = false;
+        let sourceFrameId = 0;
+        let lastProcessedFrameId = -1;
+        // Higher = lower latency, but more CPU. Tune based on your machine.
+        const HANDS_FPS = 24;
+        const HANDS_STEP_MS = 1000 / HANDS_FPS;
+        let lastHandsTime = 0;
+
+        let currentCameraMode = null;
+        const cameraPresets = [
+            { label: 'Fast', width: 320, height: 240 },
+            { label: 'Balanced', width: 480, height: 360 },
+            { label: 'Quality', width: 640, height: 480 }
+        ];
+
+        function getCameraPreset() {
+            const idx = parseInt(document.getElementById('camera-quality').value, 10);
+            return cameraPresets[Math.min(Math.max(idx, 0), cameraPresets.length - 1)];
+        }
+
+        function updateCameraQualityLabel() {
+            document.getElementById('camera-quality-value').textContent = getCameraPreset().label;
+        }
+
+        function setStatus(text) {
+            document.getElementById('status-text').textContent = text;
+        }
+
+        async function startLocalWebcam(width, height) {
+            if (!window.isSecureContext) {
+                throw new Error('Local webcam requires HTTPS or http://localhost');
+            }
+
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            webcamVideo.srcObject = stream;
+            await webcamVideo.play();
+
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            canvas.width = width;
+            canvas.height = height;
+
+            let rafId = 0;
+            const draw = () => {
+                ctx.drawImage(webcamVideo, 0, 0, canvas.width, canvas.height);
+                videoCtx.drawImage(webcamVideo, 0, 0, videoCanvas.width, videoCanvas.height);
+                sourceFrameId++;
+                rafId = requestAnimationFrame(draw);
+            };
+            draw();
+
+            const stop = () => {
+                cancelAnimationFrame(rafId);
+                stream.getTracks().forEach(t => t.stop());
+                webcamVideo.srcObject = null;
+            };
+
+            return { canvas, stop };
+        }
+
+        async function startIpWebcam(ipWebcamBaseUrl, width, height) {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            canvas.width = width;
+            canvas.height = height;
+
+            const normalizeBase = (base) => base.replace(/\/+$/, '');
+            const base = normalizeBase(ipWebcamBaseUrl);
+
+            const tryLoadImage = (url) => new Promise((resolve, reject) => {
+                const timeoutId = setTimeout(() => reject(new Error('Connection timeout')), 5000);
+                img.onload = () => {
+                    clearTimeout(timeoutId);
+                    resolve();
+                };
+                img.onerror = () => {
+                    clearTimeout(timeoutId);
+                    reject(new Error('Cannot connect to IP Webcam'));
+                };
+                img.src = url;
+            });
+
+            // Prefer MJPEG stream for lower latency if the server supports it.
+            // Common endpoints: /video, /videofeed
+            let streamMode = null;
+            try {
+                await tryLoadImage(`${base}/video`);
+                streamMode = 'mjpeg';
+            } catch {
+                try {
+                    await tryLoadImage(`${base}/videofeed`);
+                    streamMode = 'mjpeg';
+                } catch {
+                    streamMode = 'snapshot';
+                }
+            }
+
+            img.onload = () => {
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                videoCtx.drawImage(img, 0, 0, videoCanvas.width, videoCanvas.height);
+                sourceFrameId++;
+            };
+
+            if (streamMode === 'mjpeg') {
+                // For MJPEG, draw the continuously updating <img> into canvas each RAF.
+                let rafId = 0;
+                const draw = () => {
+                    // onload increments frame id, but MJPEG won't fire onload repeatedly.
+                    // We treat each draw as a new frame for MediaPipe gating.
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    videoCtx.drawImage(img, 0, 0, videoCanvas.width, videoCanvas.height);
+                    sourceFrameId++;
+                    rafId = requestAnimationFrame(draw);
+                };
+                draw();
+
+                const stop = () => {
+                    cancelAnimationFrame(rafId);
+                    try { img.src = ''; } catch { /* ignore */ }
+                };
+
+                return { canvas, stop, mode: 'mjpeg' };
+            }
+
+            // Snapshot polling fallback (/shot.jpg)
+            await tryLoadImage(`${base}/shot.jpg?${Date.now()}`);
+
+            const updateFrame = () => {
+                img.src = `${base}/shot.jpg?${Date.now()}`;
+            };
+
+            // Faster polling reduces latency (at cost of network/CPU)
+            const intervalId = setInterval(updateFrame, 33); // ~30fps
+            const stop = () => {
+                clearInterval(intervalId);
+            };
+
+            return { canvas, stop, mode: 'snapshot' };
+        }
+
+        async function setCameraSource(mode) {
+            const ipWebcamBaseUrl = document.getElementById('ip-webcam-url').value.trim();
+            const preset = getCameraPreset();
+
+            if (stopCamera) {
+                try { stopCamera(); } catch { /* ignore */ }
+                stopCamera = null;
+            }
+            sourceCanvas = null;
+
+            if (mode === 'local') {
+                setStatus('Starting local webcam...');
+                const { canvas, stop } = await startLocalWebcam(preset.width, preset.height);
+                sourceCanvas = canvas;
+                stopCamera = stop;
+                currentCameraMode = 'local';
+                setStatus('Ready - Show your hand!');
+                return;
+            }
+
+            setStatus('Connecting to IP webcam...');
+            if (!ipWebcamBaseUrl) {
+                throw new Error('Enter an IP webcam URL');
+            }
+            const { canvas, stop, mode: ipMode } = await startIpWebcam(ipWebcamBaseUrl, preset.width, preset.height);
+            sourceCanvas = canvas;
+            stopCamera = stop;
+            currentCameraMode = 'ip';
+            setStatus(ipMode === 'mjpeg' ? 'IP webcam (MJPEG) - Show your hand!' : 'IP webcam (snapshot) - Show your hand!');
+        }
+
+        function onResults(results) {
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+                const palm = landmarks[9];
+
+                handPosition = {
+                    x: (palm.x - 0.5) * 600,
+                    y: -(palm.y - 0.5) * 450,
+                    z: -palm.z * 200
+                };
+
+                const thumbTip = landmarks[4];
+                const indexTip = landmarks[8];
+                const middleTip = landmarks[12];
+                const ringTip = landmarks[16];
+                const pinkyTip = landmarks[20];
+                const palmBase = landmarks[0];
+
+                const distances = [thumbTip, indexTip, middleTip, ringTip, pinkyTip].map(tip => {
+                    const dx = tip.x - palmBase.x;
+                    const dy = tip.y - palmBase.y;
+                    return Math.sqrt(dx * dx + dy * dy);
+                });
+
+                const avgDistance = distances.reduce((a, b) => a + b) / distances.length;
+                isHandOpen = avgDistance > 0.3;
+
+                document.getElementById('status-text').textContent =
+                    isHandOpen ? '✋ Open Hand - Pushing' : '✊ Fist - Pulling';
+            } else {
+                handPosition = null;
+                document.getElementById('status-text').textContent = 'No hand detected';
+            }
+        }
+
+        async function initMediaPipe() {
+            try {
+                // Wait for MediaPipe to load
+                await new Promise((resolve) => {
+                    const check = () => {
+                        if (window.Hands) resolve();
+                        else setTimeout(check, 100);
+                    };
+                    check();
+                });
+
+                console.log('MediaPipe loaded');
+
+                hands = new window.Hands({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${file}`
+                });
+
+                hands.setOptions({
+                    maxNumHands: 1,
+                    // Lower complexity is much faster and usually good enough
+                    modelComplexity: 0,
+                    minDetectionConfidence: 0.5,
+                    minTrackingConfidence: 0.5
+                });
+
+                hands.onResults(onResults);
+
+                // Default camera choice: local if secure context, else IP webcam
+                const defaultMode = window.isSecureContext ? 'local' : 'ip';
+                try {
+                    await setCameraSource(defaultMode);
+                } catch (error) {
+                    console.error('Default camera failed:', error);
+
+                    if (defaultMode === 'local') {
+                        setStatus('Local webcam failed; falling back to IP webcam...');
+                        await setCameraSource('ip');
+                        setStatus(
+                            'Using IP webcam (local webcam needs HTTPS or http://localhost)'
+                        );
+                    } else {
+                        throw error;
+                    }
+                }
+
+                // Send frames to MediaPipe (with simple backpressure)
+                const sendFrame = async () => {
+                    if (!sendLoopRunning) return;
+
+                    const now = performance.now();
+                    const hasNewFrame = sourceFrameId !== lastProcessedFrameId;
+                    const timeOk = (now - lastHandsTime) >= HANDS_STEP_MS;
+
+                    if (sourceCanvas && hands && !sendingFrame && hasNewFrame && timeOk) {
+                        sendingFrame = true;
+                        try {
+                            lastHandsTime = now;
+                            lastProcessedFrameId = sourceFrameId;
+                            await hands.send({ image: sourceCanvas });
+                        } finally {
+                            sendingFrame = false;
+                        }
+                    }
+
+                    requestAnimationFrame(sendFrame);
+                };
+
+                sendLoopRunning = true;
+                sendFrame();
+
+                document.getElementById('loading').style.display = 'none';
+                // Status is set by setCameraSource
+
+            } catch (error) {
+                console.error('MediaPipe error:', error);
+                document.getElementById('loading').style.display = 'none';
+                setStatus('Error: ' + error.message);
+            }
+        }
+
+        // UI Controls
+        document.getElementById('particle-count').addEventListener('input', (e) => {
+            config.particleCount = parseInt(e.target.value);
+            document.getElementById('count-value').textContent = config.particleCount;
+            initParticles();
+        });
+
+        document.getElementById('force-strength').addEventListener('input', (e) => {
+            config.forceStrength = parseFloat(e.target.value);
+            document.getElementById('force-value').textContent = config.forceStrength.toFixed(1);
+        });
+
+        document.getElementById('interaction-radius').addEventListener('input', (e) => {
+            config.interactionRadius = parseInt(e.target.value);
+            document.getElementById('radius-value').textContent = config.interactionRadius;
+        });
+
+        document.querySelectorAll('.shape-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                config.currentShape = btn.dataset.shape;
+                initParticles();
+            });
+        });
+
+        // Camera controls
+        document.getElementById('use-local-webcam').addEventListener('click', async () => {
+            try {
+                await setCameraSource('local');
+            } catch (error) {
+                console.error(error);
+                setStatus('Error: ' + error.message);
+            }
+        });
+
+        document.getElementById('use-ip-webcam').addEventListener('click', async () => {
+            try {
+                await setCameraSource('ip');
+            } catch (error) {
+                console.error(error);
+                setStatus('Error: ' + error.message);
+            }
+        });
+
+        document.getElementById('camera-quality').addEventListener('input', async () => {
+            updateCameraQualityLabel();
+            if (!currentCameraMode) return;
+            try {
+                await setCameraSource(currentCameraMode);
+            } catch (error) {
+                console.error(error);
+                setStatus('Error: ' + error.message);
+            }
+        });
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        });
+
+        // Initialize
+        updateCameraQualityLabel();
+        initParticles();
+        animate();
+        initMediaPipe();
+    </script>
+</body>
+
+</html>
